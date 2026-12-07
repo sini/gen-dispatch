@@ -1,4 +1,4 @@
-# THE DOOR CHECKS (den-hoag-7gp66 P1, reshaped by P2) — every published door catches its own
+# THE DOOR CHECKS — every published door catches its own
 # violations.
 #
 # A native closed formal (`{ condition, produce, ... }:`) aborts UNCATCHABLY on an unknown or a
@@ -12,7 +12,7 @@
 # OPEN, so an extra field is admitted, never refused. `mkRule`'s `condition`/`produce` and `chain`'s
 # `extract` are POSITIONAL: their arity is structural, and they carry no field check.
 #
-# (v1.2, den-hoag-7gp66 premise 7) ONE NAMED EXCEPTION to "an extra field is admitted, never
+# ONE NAMED EXCEPTION to "an extra field is admitted, never
 # refused": `dispatch`'s operand record is guarded against its own options step (`optionsStep`), so
 # a field that collides with one of `exclusive`/`extract`/`combine` is refused by name rather than
 # silently admitted and ignored (cells G10/G10-ctl below). Every other extra field keeps R5's width
@@ -67,7 +67,7 @@ in
       });
       expected = true;
     };
-    # PARITY (den-hoag-ak8va, gate C1; gating): `dispatch` publishes its operand record AS DATA,
+    # PARITY (gating): `dispatch` publishes its operand record AS DATA,
     # `__contract.next`, and the nest, read without application, equals the contract the applied
     # step answers with.
     test-dispatch-publishes-its-operand-step-as-next = {
@@ -145,7 +145,7 @@ in
       expr = answers (dispatch { } (operands // { zzqran7f = 1; }));
       expected = true;
     };
-    # G10 (v1.2, den-hoag-7gp66 premise 7): an option of `dispatch`'s own OPTIONS step
+    # G10: an option of `dispatch`'s own OPTIONS step
     # (exclusive/extract/combine), given on the operand record instead, is refused by name rather
     # than silently admitted and ignored — the witness this landing closes.
     test-dispatch-misplaced-option-on-the-operand-record-refused-catchably = {

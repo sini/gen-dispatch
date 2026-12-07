@@ -50,7 +50,7 @@ let
       "groupOrder"
     ];
     open = true;
-    # (den-hoag-7gp66 P2 v1.2, premise 7) an option of dispatchOptions given here instead — e.g.
+    # An option of dispatchOptions given here instead — e.g.
     # `dispatch { } (cfg // { exclusive = true; })` — is refused by name rather than silently
     # admitted and ignored: `exclusive`/`unique`/`extract`/`combine` belong on the OPTIONS step, one
     # position earlier. Names the OUTER, already-built door (`dispatch`, not the unapplied

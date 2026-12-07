@@ -236,7 +236,7 @@ in
         };
       };
 
-    # `unique` (den-hoag-ro5cu): more than one rule surviving the exclusive filter is refused by name
+    # `unique`: more than one rule surviving the exclusive filter is refused by name
     # (the message golden is `ci/tests-error.nix`'s `conflict` cell); one survivor is served; with
     # `unique` unset a tie fires additively, as before.
     test-unique-one-survivor-is-served = {

@@ -5,8 +5,8 @@
 # `integration.nix` uses), and gen-select does not reach this ci back, so the relock settles it in
 # one pass. A ci input is a TEST dependency (ADR-0037): the library's own graph — the core tier,
 # gen-select-free by construction — is untouched. Moved verbatim from gen-harness's ci, where the
-# same two pins closed a revision cycle through every member's harness pin
-# (den-hoag-lock-currency-ruling-ez1yq).
+# same two pins closed a revision cycle through every member's
+# harness pin.
 
 {
   lib,

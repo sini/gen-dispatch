@@ -1,5 +1,5 @@
-# THE DOOR CHECKS FIRE AT APPLICATION, NOT ONLY BEHIND A LATER FIELD READ (den-hoag-7gp66 P1
-# lazy-doors fix; P2's options-first shape).
+# THE DOOR CHECKS FIRE AT APPLICATION, NOT ONLY BEHIND A LATER FIELD READ (the
+# lazy-doors fix and the options-first shape).
 #
 # `door-checks.nix` proves the doors' violations are CATCHABLE, but does so with `deepSeq`, which
 # forces straight through to the guard whichever field it hangs off. This file uses the narrower
@@ -7,7 +7,7 @@
 # defensive `builtins.seq (door args) rest` a caller writes to gate on validity before touching any
 # output.
 #
-# MEASURED (den-hoag-7gp66 P1 strictness sweep, gen-memo eed0685's defect class — a check that sits
+# MEASURED (strictness sweep, gen-memo eed0685's defect class — a check that sits
 # behind a later read is a check a caller who does not make that read never runs): `mkRule` and
 # `dispatch` once returned a bare attrset literal, whose own WHNF forced none of its fields. They are
 # now built through gen-prelude's `door`, which forces its check at the application's own WHNF, so

@@ -38,7 +38,7 @@ let
   # as the text as written, anchored at both ends against `expectedError.msg`'s SEARCH semantics.
   exactly = msg: "^" + prelude.escapeRegex msg + "$";
   # gen-prelude's refusal text, composed with this library's own literal door, field and accepted
-  # set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied.
+  # set: every assertion kept, none of gen-prelude's wording copied.
   inherit (prelude) refusals;
 
   # `produce : id -> ctx -> [ action ]`: a result that is not a list is refused by name where the
@@ -80,7 +80,7 @@ in
     };
   };
 
-  # `unique` (den-hoag-ro5cu): two rules surviving the exclusive filter refuse by NAME — the group and
+  # `unique`: two rules surviving the exclusive filter refuse by NAME — the group and
   # both identities — when the group's actions are read.
   flake.testsError.conflict = {
     test-unique-two-survivors-refused-by-name = {
@@ -149,7 +149,7 @@ in
     };
   };
 
-  # ── THE DOOR BYTES (den-hoag-7gp66 P1, reshaped by P2) — R6's naming, pinned per door.
+  # ── THE DOOR BYTES — R6's naming, pinned per door.
   # `ci/tests/door-checks.nix` pins that each door's violations are CATCHABLE; a boolean cannot see
   # WHICH refusal fired, so WHICH is pinned here. After P2 the options are a closed set of their own,
   # first (`mkRule`, `dispatch`); `dispatch`'s operands and `override`'s two rules are open record
@@ -227,7 +227,7 @@ in
       };
     };
 
-    # G10 (v1.2, den-hoag-7gp66 premise 7): an option of `dispatch`'s own options step, given on the
+    # G10: an option of `dispatch`'s own options step, given on the
     # operand record instead, is refused by name — `checkGuarded`'s own message, not `checkOptions`'s.
     test-dispatch-misplaced-option-message = {
       expr = dispatch { } {
