@@ -6,10 +6,10 @@
 # The doors below are built through gen-prelude's `door`, so the same violations are NAMED and
 # CATCHABLE.
 #
-# ★ AFTER P2 THE FAMILY SPLITS THREE WAYS. The OPTIONS of `mkRule` and `dispatch` are a closed set
+# ★ AFTER P2 THE FAMILY SPLITS THREE WAYS. The OPTIONS of `mkProduction` and `dispatch` are a closed set
 # of their own, first in the call, so an unknown option is refused. `dispatch`'s six operands and
 # `override`'s two rules are RECORD doors — required fields, R5's stated price that the record is
-# OPEN, so an extra field is admitted, never refused. `mkRule`'s `condition`/`produce` and `chain`'s
+# OPEN, so an extra field is admitted, never refused. `mkProduction`'s `condition`/`produce` and `chain`'s
 # `extract` are POSITIONAL: their arity is structural, and they carry no field check.
 #
 # ONE NAMED EXCEPTION to "an extra field is admitted, never
@@ -23,7 +23,7 @@
 { genDispatch, ... }:
 let
   inherit (genDispatch)
-    mkRule
+    mkProduction
     dispatch
     chain
     override
@@ -34,7 +34,7 @@ let
   refusesCatchably = e: !(builtins.tryEval (builtins.deepSeq e null)).success;
   answers = e: (builtins.tryEval (builtins.deepSeq e null)).success;
 
-  validRule = mkRule { } { } (_id: _ctx: [ ]);
+  validRule = mkProduction { } { } (_id: _ctx: [ ]);
   operands = {
     rules = [ ];
     id = null;
@@ -60,9 +60,9 @@ in
       expected = true;
     };
 
-    # mkRule — options door, then positional `condition` and `produce`.
-    test-mkrule-unknown-option-refused-catchably = {
-      expr = refusesCatchably (mkRule {
+    # mkProduction — options door, then positional `condition` and `produce`.
+    test-mkproduction-unknown-option-refused-catchably = {
+      expr = refusesCatchably (mkProduction {
         zzqran7f = 1;
       });
       expected = true;
@@ -74,7 +74,7 @@ in
       expr = (dispatch.__contract.next or null) == (dispatch { }).__contract;
       expected = true;
     };
-    test-mkrule-valid-call-is-unchanged = {
+    test-mkproduction-valid-call-is-unchanged = {
       expr = {
         inherit (validRule)
           condition
@@ -96,15 +96,16 @@ in
     };
     # G3: a non-default option reaches the partially applied door, and it is the option's value, not
     # the default's.
-    test-mkrule-partial-application-carries-a-non-default-option = {
+    test-mkproduction-partial-application-carries-a-non-default-option = {
       expr =
         let
-          f0 = mkRule { };
-          f1 = mkRule { priority = 5; };
+          f0 = mkProduction { };
+          f1 = mkProduction { priority = 5; };
         in
         {
           agrees =
-            (f1 { } (_id: _ctx: [ ])).priority == (mkRule { priority = 5; } { } (_id: _ctx: [ ])).priority;
+            (f1 { } (_id: _ctx: [ ])).priority == (mkProduction { priority = 5; } { } (_id: _ctx: [ ]))
+            .priority;
           differs = (f1 { } (_id: _ctx: [ ])).priority != (f0 { } (_id: _ctx: [ ])).priority;
         };
       expected = {
@@ -113,9 +114,9 @@ in
       };
     };
     # D3: the options are published as data, and the map is the native formals the door stands for.
-    test-mkrule-options-published-as-data = {
+    test-mkproduction-options-published-as-data = {
       expr =
-        mkRule.__functionArgs == builtins.functionArgs (
+        mkProduction.__functionArgs == builtins.functionArgs (
           {
             nac ? null,
             identity ? null,

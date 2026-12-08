@@ -18,7 +18,7 @@
 }:
 let
   inherit (genDispatch)
-    mkRule
+    mkProduction
     fromFunction
     fromFunctionMatch
     dispatch
@@ -68,7 +68,7 @@ in
     # forced if `deriveGroup` forces it; the refusal is `classifyKind`'s own named throw.
     test-deriveGroup-single-unknown-kind-refuses-at-definition = {
       expr = builtins.seq (deriveGroup fx.groupOfKind (
-        mkRule {
+        mkProduction {
           produces = [ "bogus" ];
           identity = "typo";
         } { } (_: _: [ ])
@@ -91,7 +91,7 @@ in
             unique = true;
           }
           {
-            rules = map (v: mkRule { identity = v; } { } (_id: _ctx: [ (fx.spawn { inherit v; }) ])) [
+            rules = map (v: mkProduction { identity = v; } { } (_id: _ctx: [ (fx.spawn { inherit v; }) ])) [
               "hem-a"
               "hem-b"
             ];
@@ -124,7 +124,7 @@ in
     # declared path: `classify` never runs, so this refusal is the only one
     test-declared-single-action-refused-by-name = {
       expr = structural [
-        (mkRule {
+        (mkProduction {
           identity = "decl";
           produces = [ "spawn" ];
         } { host = false; } (_: _: oneAction "d"))
@@ -138,8 +138,8 @@ in
     # `chain` concatenates its arms inside its own `produce`, before dispatch sees a result
     test-chain-arm-single-action-refused-by-name = {
       expr = structural [
-        (chain (_: { }) (mkRule { identity = "ca"; } { host = false; } (_: _: oneAction "ca")) (
-          mkRule { identity = "cb"; } { host = false; } (_: _: [ (oneAction "cb") ])
+        (chain (_: { }) (mkProduction { identity = "ca"; } { host = false; } (_: _: oneAction "ca")) (
+          mkProduction { identity = "cb"; } { host = false; } (_: _: [ (oneAction "cb") ])
         ))
       ];
       expectedError = {
@@ -152,17 +152,17 @@ in
   # ── THE DOOR BYTES — R6's naming, pinned per door.
   # `ci/tests/door-checks.nix` pins that each door's violations are CATCHABLE; a boolean cannot see
   # WHICH refusal fired, so WHICH is pinned here. After P2 the options are a closed set of their own,
-  # first (`mkRule`, `dispatch`); `dispatch`'s operands and `override`'s two rules are open record
+  # first (`mkProduction`, `dispatch`); `dispatch`'s operands and `override`'s two rules are open record
   # doors, so each carries a missing-field golden and no unknown-field one (R5's admitted case).
-  # `mkRule`'s `condition`/`produce` and `chain`'s `extract` are positional: their arity is
+  # `mkProduction`'s `condition`/`produce` and `chain`'s `extract` are positional: their arity is
   # structural, so they have no field to be missing.
   flake.testsError.door-checks = {
-    test-mkrule-unknown-option-message = {
-      expr = mkRule { zzqran7f = 1; };
+    test-mkproduction-unknown-option-message = {
+      expr = mkProduction { zzqran7f = 1; };
       expectedError = {
         type = "ThrownError";
         msg = exactly (
-          refusals.unknownOption "gen-dispatch.mkRule" [
+          refusals.unknownOption "gen-dispatch.mkProduction" [
             "nac"
             "identity"
             "priority"
@@ -263,7 +263,7 @@ in
             "r"
             { }
         );
-        replacement = mkRule { } { } (_id: _ctx: [ ]);
+        replacement = mkProduction { } { } (_id: _ctx: [ ]);
       };
       expectedError = {
         type = "ThrownError";
@@ -272,7 +272,7 @@ in
     };
 
     test-override-missing-rule-message = {
-      expr = genDispatch.override { original = mkRule { } { } (_id: _ctx: [ ]); };
+      expr = genDispatch.override { original = mkProduction { } { } (_id: _ctx: [ ]); };
       expectedError = {
         type = "ThrownError";
         msg = exactly (
@@ -283,14 +283,14 @@ in
 
     # LIVE CONTROL, same run, same output: a well-formed call on each door answers rather than
     # throwing — the vacuity every cell above asserting a refusal invites, discharged here.
-    test-control-mkrule-well-formed-call-answers = {
-      expr = (mkRule { } { } (_id: _ctx: [ ])).priority;
+    test-control-mkproduction-well-formed-call-answers = {
+      expr = (mkProduction { } { } (_id: _ctx: [ ])).priority;
       expected = 0;
     };
     test-control-chain-well-formed-call-answers = {
       expr =
         let
-          r = mkRule { } { } (_id: _ctx: [ ]);
+          r = mkProduction { } { } (_id: _ctx: [ ]);
         in
         (chain (_actions: { }) r r).identity;
       expected = null;

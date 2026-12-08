@@ -6,7 +6,7 @@
 let
   inherit (genDispatch)
     dispatch
-    mkRule
+    mkProduction
     fromFunctionMatch
     mkActions
     ;
@@ -16,7 +16,7 @@ let
 
   uMk =
     v: priority:
-    mkRule {
+    mkProduction {
       identity = v;
       inherit priority;
     } { host = false; } (_id: _ctx: [ (fx.act { inherit v; }) ]);
@@ -40,7 +40,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   priority = 0;
                 }
@@ -49,7 +49,7 @@ in
                 }
                 (_id: _ctx: [ (fx.act { v = "low"; }) ])
               )
-              (mkRule
+              (mkProduction
                 {
                   priority = 10;
                 }
@@ -85,7 +85,7 @@ in
               }
               {
                 rules = [
-                  (mkRule
+                  (mkProduction
                     {
                       priority = 0;
                     }
@@ -94,7 +94,7 @@ in
                     }
                     (_id: _ctx: [ (fx.act { v = "low"; }) ])
                   )
-                  (mkRule
+                  (mkProduction
                     {
                       priority = 10;
                     }
@@ -122,7 +122,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   identity = "base-rule";
                 }
@@ -131,7 +131,7 @@ in
                 }
                 (_id: _ctx: [ (fx.act { v = "original"; }) ])
               )
-              (mkRule
+              (mkProduction
                 {
                   identity = "custom-rule";
                   overrides = [ "base-rule" ];
@@ -160,7 +160,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   identity = "custom";
                   overrides = [ "nonexistent" ];
@@ -191,7 +191,7 @@ in
       let
         mk =
           v:
-          mkRule
+          mkProduction
             {
               priority = 5;
             }

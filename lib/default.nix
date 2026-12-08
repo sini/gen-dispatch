@@ -1,5 +1,5 @@
 # gen-dispatch is the relational dispatch STEP (guard->effect rules over ordered groups):
-# mkRule/dispatch/NACs/conflict-resolution/restrict·override·chain/adapters.select, plus the
+# mkProduction/dispatch/NACs/conflict-resolution/withCondition·override·chain/adapters.select, plus the
 # declared-stratum vocabulary (groupOf/producesOf/deriveGroup) that lets a rule DECLARE its
 # stratum as data instead of firing to observe it. It owns RULE EVALUATION ONLY. The convergence LOOP belongs to gen-resolve (gen-scope.circular's
 # Kleene ascent) and group ORDERING to gen-graph (a topological sort of before/after
@@ -16,10 +16,10 @@ let
   selectAdapter = import ./adapters/select.nix { inherit prelude; };
 in
 {
-  inherit (rule) mkRule fromFunction fromFunctionMatch;
+  inherit (rule) mkProduction fromFunction fromFunctionMatch;
   inherit (actions) mkActions;
   inherit (dispatch') dispatch;
-  inherit (compose) restrict override chain;
+  inherit (compose) withCondition override chain;
   inherit (declared) groupOf producesOf deriveGroup;
 
   adapters = {

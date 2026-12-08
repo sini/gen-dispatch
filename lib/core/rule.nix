@@ -34,7 +34,7 @@ let
   # no handle at all (see the `else` arm below for why `unmigrated` cannot mint one).
   #
   # KNOWN RESIDUAL, and it is outside what a derived handle can close: an identity
-  # passed EXPLICITLY to `mkRule` is a caller-supplied string in the same space, so a
+  # passed EXPLICITLY to `mkProduction` is a caller-supplied string in the same space, so a
   # caller may still write "m:…" or "chain:…" by hand. Tagging bounds what the SUBSTRATE
   # derives; it does not partition a namespace callers also write into.
   taggedHandle =
@@ -69,12 +69,12 @@ let
   # string key. There is no value here to choose a subject for, and adding the helper
   # would assert a decision this library has no site for.
 
-  # `mkRule { nac ?; identity ?; priority ?; overrides ?; group ?; produces ?; } condition produce`
-  # (P2, R7): the options are one closed set, first, checked when `mkRule opts` is formed
+  # `mkProduction { nac ?; identity ?; priority ?; overrides ?; group ?; produces ?; } condition produce`
+  # (P2, R7): the options are one closed set, first, checked when `mkProduction opts` is formed
   # (`prelude.door`). `condition` and `produce` are positional, guard before effect: the condition is
   # the data the dispatcher's `match` interprets, and `produce` is the function fired when it holds.
   # This file's own caller (`fromFunction`) calls the unchecked core.
-  mkRuleCore = o: condition: produce: {
+  mkProductionCore = o: condition: produce: {
     inherit condition produce;
     nac = o.nac or null;
     identity = o.identity or null;
@@ -83,8 +83,8 @@ let
     group = o.group or null;
     produces = o.produces or null;
   };
-  mkRule = prelude.door {
-    name = "gen-dispatch.mkRule";
+  mkProduction = prelude.door {
+    name = "gen-dispatch.mkProduction";
     optional = [
       "nac"
       "identity"
@@ -93,7 +93,7 @@ let
       "group"
       "produces"
     ];
-  } mkRuleCore;
+  } mkProductionCore;
 
   fromFunction =
     fn:
@@ -107,7 +107,7 @@ let
       target = if isIntensional fn then fn.__functor fn else fn;
       args = builtins.functionArgs target;
     in
-    mkRuleCore {
+    mkProductionCore {
       # `identity` is the OVERRIDE HANDLE — `dispatch` reads it as `acc.overridden ?
       # ${r.identity}` — so it MINTS, and a name-only handle is rejected wherever it
       # mints. `name` is the program point and is constant across a constructor's
@@ -168,7 +168,7 @@ let
 in
 {
   inherit
-    mkRule
+    mkProduction
     fromFunction
     fromFunctionMatch
     fire

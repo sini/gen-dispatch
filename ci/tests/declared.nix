@@ -1,7 +1,7 @@
 { lib, genDispatch, ... }:
 let
   inherit (genDispatch)
-    mkRule
+    mkProduction
     mkActions
     dispatch
     fromFunctionMatch
@@ -31,7 +31,7 @@ in
     test-groupOf-reads-without-firing = {
       expr =
         let
-          r = mkRule {
+          r = mkProduction {
             group = "resolution";
             produces = [ "edge" ];
           } { } (_: _: throw "produce fired — the reader must NOT fire");
@@ -50,7 +50,7 @@ in
     test-readers-undeclared-null = {
       expr =
         let
-          r = mkRule { } { } (_: _: [ ]);
+          r = mkProduction { } { } (_: _: [ ]);
         in
         {
           g = groupOf r;
@@ -93,7 +93,7 @@ in
       expr =
         let
           r = deriveGroup fx.groupOfKind (
-            mkRule {
+            mkProduction {
               produces = [ "edge" ];
               identity = "r";
             } { } (_: _: throw "produce fired — deriveGroup must classify, not probe")
@@ -108,7 +108,7 @@ in
       expr =
         let
           r = deriveGroup fx.groupOfKind (
-            mkRule {
+            mkProduction {
               produces = [
                 "edge"
                 "drop"
@@ -126,7 +126,7 @@ in
       expr =
         let
           r = deriveGroup fx.groupOfKind (
-            mkRule {
+            mkProduction {
               group = "resolution";
               produces = [ "edge" ];
               identity = "r";
@@ -141,7 +141,7 @@ in
     test-deriveGroup-conflict-throws = {
       expr = builtins.tryEval (
         builtins.deepSeq (deriveGroup fx.groupOfKind (
-          mkRule {
+          mkProduction {
             group = "structural";
             produces = [ "edge" ];
             identity = "misdeclared";
@@ -158,7 +158,7 @@ in
     test-deriveGroup-spanning-throws = {
       expr = builtins.tryEval (
         builtins.deepSeq (deriveGroup fx.groupOfKind (
-          mkRule {
+          mkProduction {
             produces = [
               "spawn"
               "edge"
@@ -177,7 +177,7 @@ in
     test-deriveGroup-unknown-kind-throws = {
       expr = builtins.tryEval (
         builtins.deepSeq (deriveGroup fx.groupOfKind (
-          mkRule {
+          mkProduction {
             produces = [ "bogus" ];
             identity = "typo";
           } { } (_: _: [ ])
@@ -194,7 +194,7 @@ in
     test-deriveGroup-single-unknown-kind-refuses-at-whnf = {
       expr = builtins.tryEval (
         builtins.seq (deriveGroup fx.groupOfKind (
-          mkRule {
+          mkProduction {
             produces = [ "bogus" ];
             identity = "typo";
           } { } (_: _: [ ])
@@ -210,7 +210,7 @@ in
     test-deriveGroup-undeclared-noop = {
       expr =
         let
-          r = mkRule {
+          r = mkProduction {
             group = "structural";
           } { } (_: _: [ ]);
         in
@@ -227,7 +227,7 @@ in
       expr =
         let
           r = deriveGroup fx.groupOfKind (
-            mkRule
+            mkProduction
               {
                 produces = [ "edge" ];
                 identity = "r";
@@ -269,7 +269,7 @@ in
       expr =
         let
           r =
-            mkRule
+            mkProduction
               {
                 group = "resolution";
                 produces = [ "edge" ];
@@ -304,7 +304,7 @@ in
       expr = builtins.tryEval (
         builtins.deepSeq (dispatch { } {
           rules = [
-            (mkRule
+            (mkProduction
               {
                 group = "resolution";
               }
