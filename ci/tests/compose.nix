@@ -5,19 +5,19 @@
 }:
 let
   inherit (genDispatch)
-    restrict
+    withCondition
     override
     chain
-    mkRule
+    mkProduction
     ;
 in
 {
   flake.tests.compose = {
-    test-restrict-shape = {
+    test-withCondition-shape = {
       expr =
         let
           base =
-            mkRule
+            mkProduction
               {
                 identity = "base";
                 nac = "original-nac";
@@ -26,7 +26,7 @@ in
                 host = false;
               }
               (_id: _ctx: [ ]);
-          restricted = restrict { env = false; } base;
+          restricted = withCondition { env = false; } base;
         in
         {
           isRestricted = restricted.condition.__restricted or false;
@@ -48,13 +48,13 @@ in
       };
     };
 
-    test-restrict-anonymous = {
+    test-withCondition-anonymous = {
       expr =
         let
-          base = mkRule { } {
+          base = mkProduction { } {
             host = false;
           } (_id: _ctx: [ ]);
-          restricted = restrict { env = false; } base;
+          restricted = withCondition { env = false; } base;
         in
         restricted.identity;
       expected = null;
@@ -63,10 +63,10 @@ in
     test-override-appends = {
       expr =
         let
-          original = mkRule {
+          original = mkProduction {
             identity = "original";
           } { } (_id: _ctx: [ ]);
-          replacement = mkRule {
+          replacement = mkProduction {
             identity = "replacement";
           } { } (_id: _ctx: [ ]);
           result = override { inherit original replacement; };
@@ -77,8 +77,8 @@ in
 
     test-override-anonymous-throws = {
       expr = builtins.tryEval (override {
-        original = mkRule { } { } (_id: _ctx: [ ]);
-        replacement = mkRule { identity = "rep"; } { } (_id: _ctx: [ ]);
+        original = mkProduction { } { } (_id: _ctx: [ ]);
+        replacement = mkProduction { identity = "rep"; } { } (_id: _ctx: [ ]);
       });
       expected = {
         success = false;
@@ -89,10 +89,10 @@ in
     test-chain-identity = {
       expr =
         let
-          a = mkRule {
+          a = mkProduction {
             identity = "a";
           } { } (_id: _ctx: [ ]);
-          b = mkRule {
+          b = mkProduction {
             identity = "b";
           } { } (_id: _ctx: [ ]);
           chained = chain (_: { }) a b;
@@ -108,8 +108,8 @@ in
     test-chain-anonymous = {
       expr =
         let
-          a = mkRule { } { } (_id: _ctx: [ ]);
-          b = mkRule { } { } (_id: _ctx: [ ]);
+          a = mkProduction { } { } (_id: _ctx: [ ]);
+          b = mkProduction { } { } (_id: _ctx: [ ]);
           chained = chain (_: { }) a b;
         in
         chained.identity;
@@ -121,13 +121,31 @@ in
     test-chain-mixed-identified-and-anonymous = {
       expr =
         let
-          identified = mkRule {
+          identified = mkProduction {
             identity = "a";
           } { } (_id: _ctx: [ ]);
-          anonymous = mkRule { } { } (_id: _ctx: [ ]);
+          anonymous = mkProduction { } { } (_id: _ctx: [ ]);
         in
         (chain (_: { }) identified anonymous).identity;
       expected = null;
+    };
+
+    # The two exports carry their ruled names and the old ones are gone, not aliased: gen-scope
+    # keeps `mkRule` and gen-product keeps `restrict`, so an alias here would put one name on two
+    # concepts across the roster.
+    test-ruled-names-replace-the-old = {
+      expr = {
+        mkProduction = genDispatch ? mkProduction;
+        withCondition = genDispatch ? withCondition;
+        mkRule = genDispatch ? mkRule;
+        restrict = genDispatch ? restrict;
+      };
+      expected = {
+        mkProduction = true;
+        withCondition = true;
+        mkRule = false;
+        restrict = false;
+      };
     };
   };
 }

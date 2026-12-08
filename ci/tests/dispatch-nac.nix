@@ -2,7 +2,7 @@
 let
   inherit (genDispatch)
     dispatch
-    mkRule
+    mkProduction
     fromFunctionMatch
     mkActions
     ;
@@ -17,7 +17,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   nac = {
                     monitoring = false;
@@ -48,7 +48,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule { } {
+              (mkProduction { } {
                 host = false;
               } (_id: _ctx: [ (fx.act { }) ]))
             ];
@@ -70,7 +70,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   nac = {
                     monitoring = false;

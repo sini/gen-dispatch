@@ -6,7 +6,7 @@
 }:
 let
   inherit (genDispatch)
-    mkRule
+    mkProduction
     fromFunction
     fromFunctionMatch
     dispatch
@@ -55,7 +55,7 @@ in
           overridden = builtins.tryEval (
             builtins.deepSeq (genDispatch.override {
               original = r;
-              replacement = mkRule { } { } (_id: _ctx: [ ]);
+              replacement = mkProduction { } { } (_id: _ctx: [ ]);
             }) null
           );
         in
@@ -73,10 +73,10 @@ in
       };
     };
 
-    test-mkrule-defaults = {
+    test-mkproduction-defaults = {
       expr =
         let
-          r = mkRule { } "test" (_id: _ctx: [ ]);
+          r = mkProduction { } "test" (_id: _ctx: [ ]);
         in
         {
           inherit (r)
@@ -98,10 +98,10 @@ in
       };
     };
 
-    test-mkrule-explicit-fields = {
+    test-mkproduction-explicit-fields = {
       expr =
         let
-          r = mkRule {
+          r = mkProduction {
             nac = "nac-cond";
             priority = 10;
             overrides = [ "other" ];
@@ -155,7 +155,7 @@ in
     # one constructor produces, so this arm refuses rather than keys on it.
     #
     # `.condition` is forced here alongside everything else, via the same
-    # attrset-comparison idiom `test-mkrule-defaults` uses (nix-unit's equality check
+    # attrset-comparison idiom `test-mkproduction-defaults` uses (nix-unit's equality check
     # forces each listed field). It used to be excluded BY DESIGN: on an intensional
     # record `functionArgs` was applied to the wrapping record rather than its `.fn`
     # and aborted uncatchably — not even `builtins.tryEval` observed it, see the
@@ -261,7 +261,7 @@ in
           # handle does not name the forger's.
           overrideMissesTheForger =
             let
-              replacement = mkRule {
+              replacement = mkProduction {
                 identity = "replacement";
               } { } (_id: _ctx: [ ]);
               overridden = genDispatch.override {
@@ -372,22 +372,22 @@ in
       expected = false;
     };
 
-    test-mkRule-group = {
+    test-mkProduction-group = {
       expr =
-        (mkRule {
+        (mkProduction {
           group = "structural";
         } { } (_: _: [ ])).group;
       expected = "structural";
     };
 
-    test-mkRule-group-default-null = {
-      expr = (mkRule { } { } (_: _: [ ])).group;
+    test-mkProduction-group-default-null = {
+      expr = (mkProduction { } { } (_: _: [ ])).group;
       expected = null;
     };
 
-    test-mkRule-produces = {
+    test-mkProduction-produces = {
       expr =
-        (mkRule {
+        (mkProduction {
           produces = [
             "edge"
             "drop"
@@ -399,8 +399,8 @@ in
       ];
     };
 
-    test-mkRule-produces-default-null = {
-      expr = (mkRule { } { } (_: _: [ ])).produces;
+    test-mkProduction-produces-default-null = {
+      expr = (mkProduction { } { } (_: _: [ ])).produces;
       expected = null;
     };
   };

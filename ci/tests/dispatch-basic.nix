@@ -9,7 +9,7 @@ let
     fromFunction
     fromFunctionMatch
     mkActions
-    mkRule
+    mkProduction
     ;
   fx = mkActions { default = [ "act" ]; };
   fs = mkActions { structural = [ "spawn" ]; };
@@ -127,7 +127,7 @@ in
         (builtins.tryEval (
           builtins.length
             (structural [
-              (mkRule
+              (mkProduction
                 {
                   identity = "decl";
                   produces = [ "spawn" ];

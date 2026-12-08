@@ -7,7 +7,7 @@
 let
   inherit (genDispatch)
     fromFunctionMatch
-    mkRule
+    mkProduction
     mkActions
     override
     ;
@@ -35,7 +35,7 @@ in
 
           rules = [
             # Structural: enriches context with isNixos
-            (mkRule
+            (mkProduction
               {
                 identity = "host-init";
                 group = "structural";
@@ -54,7 +54,7 @@ in
               )
             )
             # Resolution: fires after enrichment adds isNixos
-            (mkRule
+            (mkProduction
               {
                 identity = "nixos-edges";
                 group = "resolution";
@@ -66,7 +66,7 @@ in
               (_id: _ctx: [ (fx.edge { target = "logging"; }) ])
             )
             # Collection: fires when host is present
-            (mkRule
+            (mkProduction
               {
                 identity = "collect-all";
                 group = "collection";
@@ -150,7 +150,7 @@ in
           };
           r = genDispatch.dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   identity = "prod-rule";
                 }
@@ -184,7 +184,7 @@ in
           fx = mkActions { default = [ "act" ]; };
 
           baseRule =
-            mkRule
+            mkProduction
               {
                 identity = "base";
               }
@@ -195,7 +195,7 @@ in
           customRule = override {
             original = baseRule;
             replacement = (
-              mkRule
+              mkProduction
                 {
                   identity = "custom";
                 }

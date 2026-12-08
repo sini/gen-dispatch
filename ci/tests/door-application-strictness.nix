@@ -8,20 +8,20 @@
 # output.
 #
 # MEASURED (strictness sweep, gen-memo eed0685's defect class — a check that sits
-# behind a later read is a check a caller who does not make that read never runs): `mkRule` and
+# behind a later read is a check a caller who does not make that read never runs): `mkProduction` and
 # `dispatch` once returned a bare attrset literal, whose own WHNF forced none of its fields. They are
 # now built through gen-prelude's `door`, which forces its check at the application's own WHNF, so
 # an unknown option is refused when `door opts` is formed, before any operand (P2, G4), and a
 # missing operand when the record is applied.
 { genDispatch, ... }:
 let
-  inherit (genDispatch) mkRule dispatch override;
+  inherit (genDispatch) mkProduction dispatch override;
 
   # `seq`, not `deepSeq`: WHNF of the door's own return, no field read.
   refusesAtApplication = e: !(builtins.tryEval (builtins.seq e null)).success;
   answersAtApplication = e: (builtins.tryEval (builtins.seq e null)).success;
 
-  validRule = mkRule { } { } (_id: _ctx: [ ]);
+  validRule = mkProduction { } { } (_id: _ctx: [ ]);
 in
 {
   flake.tests.door-application-strictness = {
@@ -37,9 +37,9 @@ in
       expected = true;
     };
 
-    # mkRule — the options are refused at `mkRule opts`, with no operand applied.
-    test-mkrule-unknown-option-refused-at-application = {
-      expr = refusesAtApplication (mkRule {
+    # mkProduction — the options are refused at `mkProduction opts`, with no operand applied.
+    test-mkproduction-unknown-option-refused-at-application = {
+      expr = refusesAtApplication (mkProduction {
         zzqran7f = 1;
       });
       expected = true;

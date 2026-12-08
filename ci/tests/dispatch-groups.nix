@@ -2,7 +2,7 @@
 let
   inherit (genDispatch)
     dispatch
-    mkRule
+    mkProduction
     fromFunctionMatch
     mkActions
     ;
@@ -26,7 +26,7 @@ in
       expr =
         (dispatch { } {
           rules = [
-            (mkRule
+            (mkProduction
               {
                 group = "structural";
               }
@@ -35,7 +35,7 @@ in
               }
               (_: _: [ (fx.spawn { }) ])
             )
-            (mkRule
+            (mkProduction
               {
                 group = "resolution";
               }
@@ -64,7 +64,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   group = "structural";
                 }
@@ -73,7 +73,7 @@ in
                 }
                 (_: _: [ (fx.spawn { }) ])
               )
-              (mkRule
+              (mkProduction
                 {
                   group = "resolution";
                 }
@@ -107,7 +107,7 @@ in
               }
               {
                 rules = [
-                  (mkRule
+                  (mkProduction
                     {
                       group = "structural";
                       identity = "s";
@@ -117,7 +117,7 @@ in
                     }
                     (_: _: [ (fx.spawn { }) ])
                   )
-                  (mkRule
+                  (mkProduction
                     {
                       group = "resolution";
                       identity = "r";
@@ -146,7 +146,7 @@ in
         let
           r = dispatch { } {
             rules = [
-              (mkRule
+              (mkProduction
                 {
                   group = "structural";
                   identity = "s";
@@ -157,7 +157,7 @@ in
                 }
                 (_: _: [ (fx.spawn { }) ])
               )
-              (mkRule
+              (mkProduction
                 {
                   group = "resolution";
                   identity = "r";
@@ -185,7 +185,7 @@ in
       expr = builtins.tryEval (
         builtins.deepSeq (dispatch { } {
           rules = [
-            (mkRule
+            (mkProduction
               {
                 group = "structural";
               }
@@ -214,7 +214,7 @@ in
       expr = builtins.tryEval (
         builtins.deepSeq (dispatch { } {
           rules = [
-            (mkRule { } {
+            (mkProduction { } {
               host = false;
             } (_: _: [ (fx.spawn { }) ]))
           ];
@@ -237,7 +237,7 @@ in
       expr = builtins.tryEval (
         builtins.deepSeq (dispatch { } {
           rules = [
-            (mkRule
+            (mkProduction
               {
                 group = "structural";
               }
@@ -273,7 +273,7 @@ in
           fx1 = mkActions { default = [ "act" ]; };
           r = dispatch { } {
             rules = [
-              (mkRule { } {
+              (mkProduction { } {
                 host = false;
               } (_: _: [ (fx1.act { }) ]))
             ];

@@ -1,7 +1,7 @@
 { prelude }:
 let
   inherit (import ./rule.nix { inherit prelude; }) fire;
-  restrict =
+  withCondition =
     extraCondition: rule:
     rule
     // {
@@ -59,7 +59,7 @@ let
     # The MIXED pair is what forces this scope rather than the anonymous one: a rule
     # that propagates null only when BOTH arms are anonymous still collides
     # `chain(identified X, anonymous A)` with `chain(identified X, anonymous B)`.
-    # `restrict` already maps null to null and its prefix is injective on non-null
+    # `withCondition` already maps null to null and its prefix is injective on non-null
     # identities, so of the three composite paths only `chain` defaulted.
     #
     # A composite INHERITS its arms' regime tags rather than adding one of its own:
@@ -77,5 +77,5 @@ let
   };
 in
 {
-  inherit restrict override chain;
+  inherit withCondition override chain;
 }
