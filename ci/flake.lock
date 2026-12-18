@@ -254,11 +254,11 @@
         "gen-algebra": "gen-algebra"
       },
       "locked": {
-        "lastModified": 1797568975,
-        "narHash": "sha256-WU4XSvDBPoCofdtdL0Xs7THzQRAzY4dKD0KlwX5L4Sw=",
+        "lastModified": 1797587764,
+        "narHash": "sha256-hrYqU6m3RkK7eURHn6D7TyWkVwVAmifA0SZM772ZAQw=",
         "owner": "sini",
         "repo": "gen-select",
-        "rev": "1bcf761b1575589312a5fe9e9f69046c2d94b87e",
+        "rev": "4d68527a533a2c70b35e8c8d8b6d8235eab552ce",
         "type": "github"
       },
       "original": {
