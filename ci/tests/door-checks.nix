@@ -189,6 +189,7 @@ in
               unique ? false,
               extract ? null,
               combine ? null,
+              close ? null,
             }:
             null
           )
@@ -216,6 +217,7 @@ in
           "unique"
           "extract"
           "combine"
+          "close"
         ]
         true
       ];

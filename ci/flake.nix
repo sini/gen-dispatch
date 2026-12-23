@@ -3,6 +3,9 @@
     gen-harness.url = "github:sini/gen-harness";
     gen-prelude.url = "github:sini/gen-prelude";
     gen-select.url = "github:sini/gen-select";
+    # the iterator `dispatch`'s `close` cells hand in: gen-scope's circular attribute. CI only; the
+    # library takes no gen-scope (it owns no loop, and `close` is the caller's).
+    gen-scope.url = "github:sini/gen-scope";
     # nixpkgs is the CI runner's dependency (test harness, treefmt). gen-dispatch itself
     # (../lib) takes only gen-prelude — see the purity remediation.
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
@@ -13,6 +16,7 @@
       gen-harness,
       gen-prelude,
       gen-select,
+      gen-scope,
       ...
     }:
     let
@@ -35,6 +39,7 @@
       # from, so the two sides of that comparison differ in entry point and in nothing else.
       specialArgs = {
         inherit genDispatch genSelect prelude;
+        genScope = gen-scope.lib;
         # the encoder itself, for the cell asserting a registered rule has no handle
         genAlgebra = gen-select.inputs.gen-algebra.lib;
       };
