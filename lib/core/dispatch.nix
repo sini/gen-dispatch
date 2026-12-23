@@ -257,13 +257,14 @@ let
           grouped = acc.grouped // (if groupActions != [ ] then { ${groupName} = groupActions; } else { });
           present = acc.present ++ (if groupActions != [ ] then [ groupName ] else [ ]);
           overridden = (if close == null then once else last).overridden;
-          settled =
-            acc.settled
-            ++ map (r: {
+          settled = {
+            prev = acc.settled;
+            here = map (r: {
               inherit r groupName;
               held = match r.condition id closed;
               blocked = r.nac != null && match r.nac id closed;
             }) cand;
+          };
         };
 
       final = foldl' stepGroup {
@@ -271,15 +272,46 @@ let
         overridden = { };
         grouped = { };
         present = [ ];
-        settled = [ ];
+        settled = null;
       } groupOrder;
+      # One list per group, linked as the groups close and joined once here, in group order, so the cost
+      # is linear in the number of groups; extending one list per group would copy it at every group.
+      settledAll =
+        let
+          # the newest group first, as the links run
+          byGroup = builtins.genericClosure {
+            startSet =
+              if final.settled == null then
+                [ ]
+              else
+                [
+                  {
+                    key = 0;
+                    node = final.settled;
+                  }
+                ];
+            operator =
+              x:
+              if x.node.prev == null then
+                [ ]
+              else
+                [
+                  {
+                    key = x.key + 1;
+                    node = x.node.prev;
+                  }
+                ];
+          };
+          n = builtins.length byGroup;
+        in
+        builtins.concatLists (builtins.genList (i: (builtins.elemAt byGroup (n - 1 - i)).node.here) n);
       # A closed group never runs again. If a later group's facts would change what one of its rules
       # does, the answer would lack that rule's facts, or keep one it should not: refused by name.
       reopened = filter (
         x:
         match x.r.condition id final.ctx != x.held
         || (x.held && (x.r.nac != null && match x.r.nac id final.ctx) != x.blocked)
-      ) final.settled;
+      ) settledAll;
       checked =
         if close == null || reopened == [ ] then
           final
