@@ -288,6 +288,8 @@ dispatch.override { original; replacement; }
 dispatch.chain extract ruleA ruleB
 ```
 
+`override`'s replacement needs an identity of its own, or none; one that keeps the original's is refused by name, at the call, since both rules would then be suppressed. Write `original // { identity = "r2"; produce = …; }` instead or, to keep the name, put the new rule in the list in place of the old one and do not call `override`. The second form matters when another rule already has `overrides = [ "r" ]`: that rule will not suppress `r2`.
+
 `chain`'s composite identity is **null when either arm is null**. A composite is anonymous the moment any of its arms is, because the arm with no identity is the one whose distinct rules the handle can no longer tell apart. The retired `"anon"` default gave two behaviourally distinct composites one handle, which `override` then accepted precisely because it was non-null. The **mixed** pair is what forces that scope rather than the anonymous one: a rule propagating null only when *both* arms are anonymous still collides `chain(identified X, anonymous A)` with `chain(identified X, anonymous B)`.
 
 `withCondition` already maps null to null and its `restricted:` prefix is injective on non-null identities, so of the three composite paths only `chain` defaulted.

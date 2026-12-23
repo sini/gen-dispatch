@@ -10,6 +10,24 @@ let
     chain
     mkProduction
     ;
+  # One rule per side, and the sides that fire when the rules are dispatched in one group.
+  sided = side: _id: _ctx: [
+    {
+      __action = "a";
+      inherit side;
+    }
+  ];
+  fire1 =
+    rules:
+    map (a: a.side)
+      (genDispatch.dispatch { } {
+        inherit rules;
+        id = null;
+        context = { };
+        match = genDispatch.fromFunctionMatch;
+        classify = _: "g";
+        groupOrder = [ "g" ];
+      }).actions.g or [ ];
 in
 {
   flake.tests.compose = {
@@ -84,6 +102,106 @@ in
         success = false;
         value = false;
       };
+    };
+
+    # A replacement under the original's identity is refused AT THE `override` CALL: no dispatch and
+    # no field read, so a refusal hidden inside `overrides` (forced only where `dispatch` reads it,
+    # on rules that match) does not pass. Shipped, the pair dispatched fired nothing in either order.
+    test-override-same-identity-refused-at-the-call = {
+      expr =
+        (builtins.tryEval (override {
+          original = mkProduction { identity = "r"; } { } (sided "left");
+          replacement = mkProduction { identity = "r"; } { } (sided "right");
+        })).success;
+      expected = false;
+    };
+
+    # The same through a record update of the original, the easy way to keep the identity by
+    # accident: the check reads the identity, not how the rule was built.
+    test-override-same-identity-by-record-update-refused-at-the-call = {
+      expr =
+        let
+          original = mkProduction { identity = "r"; } { } (sided "left");
+        in
+        (builtins.tryEval (override {
+          inherit original;
+          replacement = original // {
+            produce = sided "right";
+          };
+        })).success;
+      expected = false;
+    };
+
+    # Control: a replacement with its own identity fires alone, in both rule orders.
+    test-override-own-identity-fires-alone-both-orders = {
+      expr =
+        let
+          original = mkProduction { identity = "r"; } { } (sided "left");
+          replaced = override {
+            inherit original;
+            replacement = mkProduction { identity = "r2"; } { } (sided "right");
+          };
+        in
+        {
+          forward = fire1 [
+            original
+            replaced
+          ];
+          reversed = fire1 [
+            replaced
+            original
+          ];
+        };
+      expected = {
+        forward = [ "right" ];
+        reversed = [ "right" ];
+      };
+    };
+
+    # Control: a replacement with no identity is legal (nothing can suppress it) and fires alone.
+    test-override-anonymous-replacement-fires-alone = {
+      expr =
+        let
+          original = mkProduction { identity = "r"; } { } (sided "left");
+        in
+        fire1 [
+          original
+          (override {
+            inherit original;
+            replacement = mkProduction { } { } (sided "right");
+          })
+        ];
+      expected = [ "right" ];
+    };
+
+    # Control: `withCondition` on the original prefixes the identity (`restricted:r`), so it is not
+    # a clash, and the restricted replacement fires alone.
+    test-override-withCondition-replacement-fires-alone = {
+      expr =
+        let
+          original = mkProduction { identity = "r"; } { } (sided "left");
+          restricted = withCondition { } (original // { produce = sided "right"; });
+        in
+        fire1 [
+          original
+          (override {
+            inherit original;
+            replacement = restricted;
+          })
+        ];
+      expected = [ "right" ];
+    };
+
+    # Order of the two checks: original AND replacement anonymous (`null == null`) is still the
+    # anonymous-original refusal. Its message is pinned by the error cell
+    # `test-override-of-a-registered-rule-is-refused-by-name`; here, that it refuses at the call.
+    test-override-both-anonymous-refused-at-the-call = {
+      expr =
+        (builtins.tryEval (override {
+          original = mkProduction { } { } (sided "left");
+          replacement = mkProduction { } { } (sided "right");
+        })).success;
+      expected = false;
     };
 
     test-chain-identity = {

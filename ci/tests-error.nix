@@ -271,6 +271,19 @@ in
       };
     };
 
+    # a replacement that keeps the original's identity would suppress both rules, so `override`
+    # refuses it by name: the message names the shared identity and the remedy
+    test-override-same-identity-message-names-the-identity-and-the-remedy = {
+      expr = genDispatch.override {
+        original = mkProduction { identity = "r"; } { } (_id: _ctx: [ ]);
+        replacement = mkProduction { identity = "r"; } { } (_id: _ctx: [ ]);
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-dispatch: the replacement keeps the identity \"r\" of the rule it overrides, so both would be suppressed; give the replacement its own identity";
+      };
+    };
+
     test-override-missing-rule-message = {
       expr = genDispatch.override { original = mkProduction { } { } (_id: _ctx: [ ]); };
       expectedError = {

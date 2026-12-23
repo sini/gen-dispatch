@@ -30,6 +30,17 @@ let
         { original, replacement, ... }:
         if original.identity == null then
           throw "gen-dispatch: cannot override anonymous rule"
+        # A rule is suppressed by identity, and `dispatch` drops every matched rule named on a
+        # matched rule's `overrides`, the rule carrying the list included. A replacement under the
+        # original's identity would name itself and suppress both, in silence; and two rules under
+        # one handle break the one-rule-per-handle law `rule.nix` keeps. Refused here, at the call,
+        # rather than inside `overrides`: `dispatch` reads that field only on rules that match, so a
+        # refusal there would miss a bad pair whose condition is false. A replacement with no
+        # identity stays legal, since nothing can suppress it. What to write instead:
+        # `original // { identity = "r2"; produce = …; }`, or, to keep the name, put the new rule
+        # in the list in place of the old one and do not call `override`.
+        else if replacement.identity == original.identity then
+          throw "gen-dispatch: the replacement keeps the identity \"${original.identity}\" of the rule it overrides, so both would be suppressed; give the replacement its own identity"
         else
           replacement
           // {
