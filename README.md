@@ -332,18 +332,28 @@ let
   };
 
   rules = [
-    # Function signature IS the condition (canTake pattern)
+    # Function signature IS the condition (canTake pattern); a stratified dispatch needs each rule's group
     (dispatch.fromFunction ({ host, ... }: [
       (fx.enrich { key = "isNixos"; value = true; })
       (fx.spawn { kind = "user"; })
-    ]))
+    ]) // { group = "structural"; })
 
     # This rule fires only after enrichment adds "isNixos" to context
-    (dispatch.mkProduction { identity = "nixos-edges"; }
+    (dispatch.mkProduction { identity = "nixos-edges"; group = "resolution"; }
       { host = false; isNixos = false; }
       (_id: _ctx: [ (fx.edge { target = "logging"; }) ]))
   ];
 
+  # The options, first: how one group's actions become context for the next.
+  opts = {
+    extract = actions:
+      builtins.foldl' (acc: a:
+        if a.__action == "enrich" then acc // { ${a.key} = a.value; } else acc
+      ) {} (actions.structural or []);
+    combine = ctx: ext: ctx // ext;
+  };
+
+  # The operands, second.
   cfg = {
     inherit rules;
     id = null;
@@ -354,15 +364,10 @@ let
       structural = graph.entryAnywhere;
       resolution = graph.entryAfter [ "structural" ];
     };
-    extract = actions:
-      lib.foldl' (acc: a:
-        if a.__action == "enrich" then acc // { ${a.key} = a.value; } else acc
-      ) {} (actions.structural or []);
-    combine = ctx: ext: ctx // ext;
   };
 
   # One pass: the enrich→resolution cascade completes because context threads forward.
-  result = dispatch.dispatch { inherit (cfg) extract combine; } (cfg // { context = { host = { name = "igloo"; }; }; });
+  result = dispatch.dispatch opts (cfg // { context = { host = { name = "igloo"; }; }; });
 in
   result.actions   # { structural = [ enrich, spawn ]; resolution = [ edge ]; }
 ```
@@ -373,15 +378,25 @@ in
 let
   scope = gen-scope.lib;
   # step: next state = the context this pass threads out (one-shot dispatch)
-  step  = _self: _id: ctx: (dispatch.dispatch { inherit (cfg) extract combine; } (cfg // { context = ctx; })).context;
+  step = ctx: (dispatch.dispatch opts (cfg // { context = ctx; })).context;
 
+  # A circular attribute on one node: its carrier's order is "every key kept", and its height the
+  # number of keys the rules can write.
   converged =
-    (scope.circular {
-      init = { host = { name = "igloo"; }; };
-      eq   = a: b: builtins.attrNames a == builtins.attrNames b;
-    } step) {} null;
+    (scope.eval { } {
+      children = _self: _id: { };
+      imports = _self: _id: [ ];
+      settled = scope.circular {
+        carrier = {
+          bottom = { host = { name = "igloo"; }; };
+          leq = a: b: builtins.all (k: b ? ${k} && b.${k} == a.${k}) (builtins.attrNames a);
+          height = 1;
+          quotient = false;
+        };
+      } (_self: _id: step);
+    } (scope.mkRoots { parentGraph = scope.graph.node "igloo"; decls.igloo = { }; })).get "igloo" "settled";
 in
-  (dispatch.dispatch (cfg // { context = converged; })).actions   # actions as a function of the fixpoint
+  (dispatch.dispatch opts (cfg // { context = converged; })).actions   # actions as a function of the fixpoint
 ```
 
 The action set is a function of the **converged state**, not the iteration path (confluence), so a rule cannot double-emit across passes — the accumulate-across-passes bookkeeping the retired `fixpoint` / `dispatchStep` needed is unnecessary. `gen-scope.circular` drives the Kleene ascent.
