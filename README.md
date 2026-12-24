@@ -66,7 +66,6 @@ Wrapping repeated steps into a convergence loop — extract feedback, widen cont
 | [gen-bind](https://github.com/sini/gen-bind)       | Module binding (inject external args into NixOS modules)                                                               |
 | **gen-dispatch**                                   | **This lib** — Relational rule dispatch STEP (stratified groups, conflict resolution)                                  |
 | [gen-memo](https://github.com/sini/gen-memo)       | The incremental plane — decides reuse, never evaluates (change propagation, AFFECTED set)                              |
-| [gen-vars](https://github.com/sini/gen-vars)       | Pure-Nix vars/secrets (den-agnostic)                                                                                   |
 
 ## Usage
 
