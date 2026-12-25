@@ -4,9 +4,9 @@
 
 Relational rule dispatch — the guard→effect **dispatch step**, implemented as a pure Nix library.
 
-gen-dispatch is a **production rule system** (Forgy, 1982) with **stratified groups** (Arntzenius & Krishnaswami, 2016) and **algebraic graph rewriting** vocabulary (Ehrig et al., 2006). Given rules (condition + action producer), a position, and a context, gen-dispatch answers: "which rules fire here, and what actions do they produce?" It owns rule evaluation and conflict resolution over a caller-supplied group order — all rules in group N complete before group N+1 begins, with context threaded between groups. Actions are opaque — the vocabulary belongs to the consumer.
+gen-dispatch is a **production rule system** (Forgy, 1982) with **stratified groups** (Arntzenius & Krishnaswami, 2016) and **algebraic graph rewriting** vocabulary (Ehrig et al., 2006). Given rules (condition + action producer), a position, and a context, gen-dispatch answers: "which rules fire here, and what actions do they produce?" It owns rule evaluation and conflict resolution over a caller-supplied group order — group N has run before group N+1 begins, with context threaded between groups. Actions are opaque — the vocabulary belongs to the consumer.
 
-gen-dispatch is one dispatch **step** — a pure function of `(rules, context)`. Two neighbouring concerns are deliberately *not* here: the convergence **loop** that iterates dispatch to a fixpoint (a circular attribute's Kleene ascent) belongs to [gen-scope](https://github.com/sini/gen-scope) as `gen-scope.circular`, and group **ordering** (turning `before`/`after` constraints into a linear order) belongs to [gen-graph](https://github.com/sini/gen-graph). Iterate by threading pure domain state through repeated one-shot dispatch; because a group order is a topological sort and the action set is a function of the converged state, the split holds without any cross-pass bookkeeping inside dispatch.
+gen-dispatch is one dispatch **step** — a pure function of `(rules, context)`. Two neighbouring concerns are deliberately *not* here: the convergence **loop** that iterates dispatch to a fixpoint (a circular attribute's Kleene ascent) belongs to [gen-scope](https://github.com/sini/gen-scope) as `gen-scope.circular`, and group **ordering** (turning `before`/`after` constraints into a linear order) belongs to [gen-graph](https://github.com/sini/gen-graph). `dispatch` takes the loop as its `iterate` option and applies it to one group at a time.
 
 **Dependency class.** gen-dispatch is nixpkgs-lib-free **Class B**: its only dependency is [gen-prelude](https://github.com/sini/gen-prelude) (pure, zero-input) — builtins re-exports plus the vendored `imap0`/`unique`. The former `nixpkgs.lib` and gen-algebra dependencies are gone. The library (`lib/`) is `nixpkgs.lib`-free, enforced by `ci/tests/purity.nix`; nixpkgs is pulled only into `ci/` for the test harness. gen-dispatch is generic — it has no knowledge of NixOS, aspects, policies, or system configuration. It provides dispatch machinery; consumers define what to compute.
 
@@ -24,15 +24,15 @@ gen-dispatch is one dispatch **step** — a pure function of `(rules, context)`.
 
 ## Terminology
 
-| Term          | Definition                                                                       | Source                           |
-| ------------- | -------------------------------------------------------------------------------- | -------------------------------- |
-| Rule          | Guarded transformation unit: condition + action producer + identity              | Ehrig 2006; Forgy 1982           |
-| Condition     | Predicate determining when a rule fires                                          | Forgy 1982 (RETE LHS)            |
-| Action        | Opaque tagged value produced when a rule fires                                   | Forgy 1982 (RETE RHS)            |
-| Group         | Named dispatch stratum with DAG ordering                                         | Arntzenius 2016 (stratification) |
-| Match         | Testing a condition against a position                                           | Ehrig 2006 (match morphism)      |
-| Dispatch step | One guard→effect pass over ordered groups (the unit a convergence loop iterates) | Forgy 1982; Arntzenius 2016      |
-| NAC           | Negative application condition — pattern that must NOT match                     | Ehrig 2006                       |
+| Term          | Definition                                                                                     | Source                           |
+| ------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
+| Rule          | Guarded transformation unit: condition + action producer + identity                            | Ehrig 2006; Forgy 1982           |
+| Condition     | Predicate determining when a rule fires                                                        | Forgy 1982 (RETE LHS)            |
+| Action        | Opaque tagged value produced when a rule fires                                                 | Forgy 1982 (RETE RHS)            |
+| Group         | Named dispatch stratum with DAG ordering                                                       | Arntzenius 2016 (stratification) |
+| Match         | Testing a condition against a position                                                         | Ehrig 2006 (match morphism)      |
+| Dispatch step | One guard→effect pass over ordered groups; with `iterate`, each group repeated to its fixpoint | Forgy 1982; Arntzenius 2016      |
+| NAC           | Negative application condition — pattern that must NOT match                                   | Ehrig 2006                       |
 
 ## Overview
 
@@ -42,13 +42,13 @@ A **rule** is a guarded action producer (`mkProduction` / `fromFunction`). A **d
 
 Three concerns meet at a dispatch step, and gen-dispatch owns exactly one of them:
 
-| Concern                                                               | Owner                       | Entry point                                     |
-| --------------------------------------------------------------------- | --------------------------- | ----------------------------------------------- |
-| One guard→effect pass over an ordered group list                      | **gen-dispatch** (this lib) | `dispatch`                                      |
-| Iterating a step to a fixpoint (a circular attribute's Kleene ascent) | `gen-scope.circular`        | thread domain state through repeated `dispatch` |
-| Turning `before`/`after` constraints into a linear group order        | gen-graph                   | a topological sort                              |
+| Concern                                                               | Owner                       | Entry point                        |
+| --------------------------------------------------------------------- | --------------------------- | ---------------------------------- |
+| One guard→effect pass over an ordered group list                      | **gen-dispatch** (this lib) | `dispatch`                         |
+| Iterating a step to a fixpoint (a circular attribute's Kleene ascent) | `gen-scope.circular`        | hand it to `dispatch` as `iterate` |
+| Turning `before`/`after` constraints into a linear group order        | gen-graph                   | a topological sort                 |
 
-Wrapping repeated steps into a convergence loop — extract feedback, widen context, re-dispatch until stable — is a *separable* concern owned by `gen-scope.circular`. gen-dispatch stays a pure step: the caller threads the domain state and reads the actions off the converged state. See [Convergence](#convergence-the-loop-is-gen-scopes) below.
+The loop itself is a *separable* concern owned by `gen-scope.circular`. gen-dispatch decides what is repeated, one group at a time, and stays a pure function of `(rules, context)`. See [Facts passed on](#facts-passed-on-iterate-or-once) below.
 
 ## Gen Ecosystem
 
@@ -113,6 +113,9 @@ dispatch {
   unique ? false;     # more than one rule surviving the exclusive filter is refused by name
   extract ? (_: {});       # { group = [action]; } -> ctx delta (per-group threading; default no-op)
   combine ? (ctx: _: ctx); # ctx -> delta -> ctx (default identity = no threading)
+  # with `combine`, exactly one of these two is required:
+  iterate = toFixpoint;    # (ctx -> ctx) -> ctx -> ctx: repeat each group until nothing new appears
+  once = true;             # fire each group once
 } {
   rules;              # [ rule ]
   id;                 # current position
@@ -133,26 +136,34 @@ applied.
 ```nix
 ```
 
-One-shot dispatch, a pure function of `(rules, context)`. Fires all matching rules in the supplied `groupOrder` — lower groups complete before higher groups begin, with context threaded between groups. Ordering is the caller's concern (`gen-graph` builds it from `before`/`after` constraints); dispatch just walks the list. `orderedGroups` in the result is the present-only subsequence of `groupOrder`. Validates the single-group-per-rule constraint.
+A pure function of `(rules, context)`. Fires all matching rules in the supplied `groupOrder` — lower groups run before higher groups begin, with context threaded between groups. Ordering is the caller's concern (`gen-graph` builds it from `before`/`after` constraints); dispatch just walks the list. `orderedGroups` in the result is the present-only subsequence of `groupOrder`. Validates the single-group-per-rule constraint.
 
-**Dispatch sequence:** walk `groupOrder`; per group — select this group's rules (an ungrouped rule under multi-group dispatch throws) → NAC + condition match against the threaded context → forward-accumulating override suppression (carries to later groups) → priority sort → exclusive filter → unique check → fire → classify-validate (single-group-per-rule + declared-group consistency) → group → thread context (`combine`/`extract`) into the next group.
+**Dispatch sequence:** walk `groupOrder`; per group — select this group's rules (an ungrouped rule under multi-group dispatch throws) → NAC + condition match against the threaded context → forward-accumulating override suppression (carries to later groups) → priority sort → exclusive filter → unique check → fire → classify-validate (single-group-per-rule + declared-group consistency) → group → thread context (`combine`/`extract`) into the next group. With `iterate`, a group repeats the part from the match to the threading until its context stops changing.
 
-### Convergence (the loop is gen-scope's)
+### Facts passed on: `iterate` or `once`
 
-`dispatch` is a pure step: the same `context` always yields the same actions, so it owns no iteration. When rules are genuinely cyclic and must iterate to a fixpoint, the LOOP is `gen-scope.circular`'s Kleene ascent. The blessed composition threads **plain domain state** through repeated one-shot dispatch:
+With `combine`, what one group writes reaches the groups after it. A rule can also need a fact that its **own** group writes:
 
-```nix
-# one-shot dispatch as the step: next state = the context dispatch threads out
-step = _self: _id: ctx: (dispatch { } (cfg // { context = ctx; })).context;
-
-# gen-scope.circular iterates the step to a fixpoint over the domain state
-converged = (scope.circular { init = ctx0; eq = stateEq; } step) { } null;
-
-# one post-convergence dispatch reads the actions off the fixpoint
-result = dispatch { } (cfg // { context = converged; });   # result.actions, result.orderedGroups
+```
+one group, starting from a:   b if a      c if b
+  once      a b               c is missed, and nothing is said
+  iterate   a b c
 ```
 
-Recomputing at the fixpoint makes the action set a function of the **converged state**, never the iteration path — a confluence guarantee. That is why dispatch keeps no cross-pass `fired` set: the "double-emit across passes" problem exists only under an accumulate-across-passes model, and cannot arise when each pass recomputes from scratch and the actions are taken from the fixpoint. (The retired `dispatchStep` / `dispatchInit` pair was the byte-identical migration seam off the old in-tree `fixpoint`; with the recompute pattern blessed, it is gone.)
+The rules do not say which one is wanted. "`c` if `a` and not `b`" can mean that `b` was missing *at that moment*, or that `b` is never there. So a call that passes `combine` says which it wants. `dispatch opts` refuses a call that gives neither, and one that gives both, before it reads a rule. Without `combine` no fact is passed on, the two give the same answer, and no choice is owed.
+
+- **`once = true`** fires each group once. It is right when no rule reads a fact that its own group or a later one writes. gen-dispatch does not check that: a fact that comes too late is missed silently, in a plain chain as much as in a cycle.
+- **`iterate = toFixpoint`** takes each group to its fixpoint before the next one opens. `toFixpoint step from` applies `step` until the context stops changing. gen-dispatch owns no loop, so the caller supplies it, usually from `gen-scope.circular` (see [the example](#usage-example)).
+
+**What `iterate` guarantees.** A served answer does not depend on the order in which the rules fire. Where it would, the call is refused by name: a `nac` that changes its answer while its group closes, a condition that stops holding, an override or a higher priority that arrives late, or a later group that writes what a closed group tested. Three things are outside that check, because it compares only the answers of conditions and `nac`:
+
+- An absence tested inside a **condition**, `c: !(c ? b)`. Write it in `nac`.
+- An absence read in a rule's **body**, `if ctx ? b then [ ] else [ x ]`, beside a rule that writes `b`: the answer has no `x`, though firing this rule first would add it. Write it in `nac` too.
+- What a **later group** does to a fact that an earlier group's body reads: a fact it adds or a value it changes goes unnoticed.
+
+Of two rules in one group that write one key, the later one in the rule list wins, as with `once`.
+
+**Repeating a whole dispatch is not the same.** It opens finished groups again, and its context can keep a fact that no rule firing at the end supports. Reading the actions off the final context means that no action is emitted twice. It does not make the result independent of the path.
 
 ### `mkProduction`
 
@@ -350,6 +361,8 @@ let
         if a.__action == "enrich" then acc // { ${a.key} = a.value; } else acc
       ) {} (actions.structural or []);
     combine = ctx: ext: ctx // ext;
+    # No rule below reads a fact that its own group or a later one writes, so one pass is enough.
+    once = true;
   };
 
   # The operands, second.
@@ -371,34 +384,34 @@ in
   result.actions   # { structural = [ enrich, spawn ]; resolution = [ edge ]; }
 ```
 
-**When you need a convergence loop** (genuinely cyclic rules that must iterate to a fixpoint), the LOOP is gen-scope's, not gen-dispatch's — thread the domain state through `gen-scope.circular` and read the actions off the fixpoint:
+**When a rule reads a fact that its own group writes**, close the groups instead. The loop is gen-scope's `circular`, handed to `dispatch` as `iterate`:
 
 ```nix
 let
   scope = gen-scope.lib;
-  # step: next state = the context this pass threads out (one-shot dispatch)
-  step = ctx: (dispatch.dispatch opts (cfg // { context = ctx; })).context;
 
-  # A circular attribute on one node: its carrier's order is "every key kept", and its height the
-  # number of keys the rules can write.
-  converged =
+  # `toFixpoint step from`: a circular attribute on one node. Its carrier's order is "every key kept",
+  # and its height the number of keys the rules can write.
+  toFixpoint = step: from:
     (scope.eval { } {
       children = _self: _id: { };
       imports = _self: _id: [ ];
       settled = scope.circular {
         carrier = {
-          bottom = { host = { name = "igloo"; }; };
+          bottom = from;
           leq = a: b: builtins.all (k: b ? ${k} && b.${k} == a.${k}) (builtins.attrNames a);
           height = 1;
           quotient = false;
         };
       } (_self: _id: step);
     } (scope.mkRoots { parentGraph = scope.graph.node "igloo"; decls.igloo = { }; })).get "igloo" "settled";
+
+  iterated = builtins.removeAttrs opts [ "once" ] // { iterate = toFixpoint; };
 in
-  (dispatch.dispatch opts (cfg // { context = converged; })).actions   # actions as a function of the fixpoint
+  (dispatch.dispatch iterated (cfg // { context = { host = { name = "igloo"; }; }; })).actions
 ```
 
-The action set is a function of the **converged state**, not the iteration path (confluence), so a rule cannot double-emit across passes — the accumulate-across-passes bookkeeping the retired `fixpoint` / `dispatchStep` needed is unnecessary. `gen-scope.circular` drives the Kleene ascent.
+One call does it all: there is no dispatch to repeat and no second one to read the actions from. This carrier refuses a step that changes the value of a key already there.
 
 ## Testing
 
@@ -416,7 +429,7 @@ nix repl --impure --file ci/repl.nix       # all exports in scope for interactiv
 and `nix flake check ./ci` are unguarded: they read a git-filtered copy of the tree, so an untracked
 cell is silently absent and the run stays green.
 
-There are **140 tests across 14 suites** (`nix-unit --flake ./ci#tests` ⇒ `140/140 successful`) (`rule`, `actions`, `dispatch-basic`, `dispatch-groups`, `dispatch-nac`, `conflict`, `compose`, `declared`, `entry`, `integration`, `purity`, `door-checks`, `door-application-strictness`, `dispatch-select-adapter`). The gen-select adapter's cross-lib coverage (`dispatch-select-adapter`) lives here, against the gen-select pin `integration` already uses: this ci is the one node reaching both subjects, and hosting it in gen-harness's ci closed a revision cycle through every member's harness pin. Iteration/convergence coverage lives cross-repo now: the `gen-scope.circular` Kleene ascent is tested in gen-scope, and the loop⊥step composition (one-shot dispatch threaded to a fixpoint) is exercised by consumers such as the [gen-aspects demo](https://github.com/sini/gen-aspects/tree/main/examples/demo).
+There are **158 tests across 15 suites** (`nix-unit --flake ./ci#tests` ⇒ `158/158 successful`) (`rule`, `actions`, `dispatch-basic`, `dispatch-groups`, `dispatch-close`, `dispatch-nac`, `conflict`, `compose`, `declared`, `entry`, `integration`, `purity`, `door-checks`, `door-application-strictness`, `dispatch-select-adapter`). The gen-select adapter's cross-lib coverage (`dispatch-select-adapter`) lives here, against the gen-select pin `integration` already uses: this ci is the one node reaching both subjects, and hosting it in gen-harness's ci closed a revision cycle through every member's harness pin. The `dispatch-close` suite runs `iterate` through `gen-scope.circular`, a CI-only input here; the Kleene ascent itself is tested in gen-scope, and a consumer's use of the two together is in the [gen-aspects demo](https://github.com/sini/gen-aspects/tree/main/examples/demo).
 
 ## Theoretical Foundations
 
@@ -424,7 +437,7 @@ There are **140 tests across 14 suites** (`nix-unit --flake ./ci#tests` ⇒ `140
 | -------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Forgy (1982) "RETE"                                                  | **Informed by** — vocabulary only, and the hedge is the point | Rule = condition (LHS) + action production (RHS), which is `mkProduction`'s `condition`/`produce` pair. That vocabulary is genuinely his (*LHS* 21, *RHS* 4, *production* 59, *working memory* 43; "Perform the actions in the RHS of the selected production"). ★ **What gen-dispatch declines is the paper's actual result.** RETE *is* the match algorithm — a discrimination network compiled from the patterns, through which tokens flow, and whose whole point is that match state SURVIVES BETWEEN CYCLES so a cycle costs only the change (*network* 38, *token* 64). gen-dispatch builds no network and keeps no state across calls: it is a pure function of `(rules, context)` that evaluates every rule's condition on every dispatch. So the row previously read *Implements*, and could not be defended — the borrowing is the naming of the two halves of a rule, and nothing else. Rewriting dispatch to be incremental would be a design change, not a citation change, and this row does not presuppose one |
 | Ehrig et al. (2006) "Fundamentals of Algebraic Graph Transformation" | Implements                                                    | Graph rewriting rules, negative application conditions as a first-class `nac` field                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Arntzenius & Krishnaswami (2016) "Datafun"                           | **Implements**                                                | Stratified groups: rules dispatched in a caller-supplied stratum order — all rules in group N complete before group N+1 begins, with context threaded between groups. A rule's stratum is a *static* property (discharged by classifying its declared produced kinds, `deriveGroup`), not a runtime probe. (The monotone *fixpoint* reading — iterating dispatch to convergence — belongs with the loop, in `gen-scope.circular`.)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Arntzenius & Krishnaswami (2016) "Datafun"                           | **Implements**                                                | Stratified groups: rules dispatched in a caller-supplied stratum order — group N has run before group N+1 begins, with context threaded between groups. A rule's stratum is a *static* property (discharged by classifying its declared produced kinds, `deriveGroup`), not a runtime probe. (The monotone *fixpoint* reading — iterating dispatch to convergence — belongs with the loop, in `gen-scope.circular`.)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Palmer et al. (2024) "Intensional Functions"                         | **Informed by**                                               | Rule identity via `mkIntensional` detection (four-predicate check: `isAttrs` + `name`/`__functor`/`closure`), dispatched on the wrapped value's identity regime. **Not "Implements", and the hedge is the point:** Palmer's Fig. 5 is a conjunction over identity AND closure, and gen-dispatch neither constructs intensional functions nor sees a closure — it consumes whatever identity a producer has stamped, and on the unmigrated regime that is still a program-point name. Theorem 1 is a preservation theorem about 𝜆ITS reduction and its soundness does not transfer. What gen-dispatch owns is the **refusal**: where no identity can be minted the rule gets none, rather than a name standing in for one                                                                                                                                                                                                                                                                                                       |
 | Hedin & Magnusson (2003) "JastAdd"                                   | Informed by                                                   | Open action types with framework-owned dispatch; aspect-oriented modular attribution                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Batory (2005) "AHEAD"                                                | Informed by                                                   | Feature composition model inspires the `withCondition`/`override`/`chain` rule combinators                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

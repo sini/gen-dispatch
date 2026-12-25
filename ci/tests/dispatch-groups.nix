@@ -1,5 +1,6 @@
 { lib, genDispatch, ... }:
 let
+  modes = import ./_modes.nix;
   inherit (genDispatch)
     dispatch
     mkProduction
@@ -101,10 +102,13 @@ in
         let
           r =
             dispatch
-              {
-                extract = actions: if (actions.structural or [ ]) != [ ] then { flag = true; } else { };
-                combine = ctx: ext: ctx // ext;
-              }
+              (
+                {
+                  extract = actions: if (actions.structural or [ ]) != [ ] then { flag = true; } else { };
+                  combine = ctx: ext: ctx // ext;
+                }
+                // modes.once
+              )
               {
                 rules = [
                   (mkProduction

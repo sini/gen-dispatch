@@ -13,10 +13,20 @@
 {
   genDispatch,
   genAlgebra,
+  genScope,
   prelude,
   ...
 }:
 let
+  # the programs and the plain iterator the `iterate` cells run (`ci/tests/_close-programs.nix`)
+  close = import ./tests/_close-programs.nix { inherit genDispatch genScope; };
+  closeRun =
+    opts: order: rs:
+    close.closedWith close.bare opts order (map close.mk rs) (close.start [ "a" ]);
+  # the message's tail, shared by the four refusals raised while a group closes
+  closing =
+    rule: group: what:
+    exactly "gen-dispatch: rule \"${rule}\" in group \"${group}\": ${what} while the group was closing, so the answer would depend on which rule fired first; put the rule in a later group, or solve the rules together with gen-program";
   inherit (genDispatch)
     mkProduction
     fromFunction
@@ -208,6 +218,8 @@ in
             "unique"
             "extract"
             "combine"
+            close.names.repeat
+            close.names.once
           ] "zzqran7f"
         );
       };
@@ -222,8 +234,143 @@ in
       expectedError = {
         type = "ThrownError";
         msg = exactly (
-          refusals.unknownOption "gen-dispatch.dispatch" [ "exclusive" "unique" "extract" "combine" ] "rules"
+          refusals.unknownOption "gen-dispatch.dispatch" [
+            "exclusive"
+            "unique"
+            "extract"
+            "combine"
+            close.names.repeat
+            close.names.once
+          ] "rules"
         );
+      };
+    };
+
+    # A call that passes facts on says how a group runs. Refused at the options, both ways round.
+    test-dispatch-combine-without-a-mode-message = {
+      expr = dispatch close.threaded;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-dispatch.dispatch: `combine` passes facts on, so the call must say how a group runs: `${close.names.repeat} = <iterator>` repeats each group until nothing new appears, `${close.names.once} = true` fires each group once and misses a fact that its own group or a later one writes";
+      };
+    };
+    test-dispatch-both-modes-message = {
+      expr = dispatch (close.threaded // close.once // close.closing close.bare);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-dispatch.dispatch: `${close.names.repeat}` and `${close.names.once}` are the two answers to one question, how a group runs; give one";
+      };
+    };
+
+    # `iterate = true` is the slip beside `once = true`; it stopped the evaluation uncatchably.
+    test-dispatch-iterate-that-is-no-function-message = {
+      expr = dispatch (close.threaded // close.closing true);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-dispatch.dispatch: `${close.names.repeat}` is a bool, not an iterator (step: from: <context>); to fire each group once, say `${close.names.once} = true`";
+      };
+    };
+    test-dispatch-once-that-is-no-boolean-message = {
+      expr = dispatch (close.threaded // { ${close.names.once} = "yes"; });
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-dispatch.dispatch: `${close.names.once}` is a string, not a boolean";
+      };
+    };
+
+    # `iterate`: each refusal names the rule, its group, what changed, and the remedy.
+    test-close-message-a-nac-its-own-group-answers = {
+      expr =
+        closeRun { }
+          [ "g" ]
+          [
+            {
+              h = "b";
+              p = [ "a" ];
+              id = "write-b";
+            }
+            {
+              h = "c";
+              p = [ "a" ];
+              n = "b";
+              id = "c-unless-b";
+            }
+          ];
+      expectedError = {
+        type = "ThrownError";
+        msg = closing "c-unless-b" "g" "its negative condition changed its answer";
+      };
+    };
+    # a condition that tests for an absence, with a match that reads it as a predicate, stops holding
+    test-close-message-a-condition-stopped-holding = {
+      expr =
+        (genDispatch.dispatch (close.threaded // close.closing close.bare) {
+          rules = [
+            (mkProduction { identity = "write-b"; } (c: c ? a) (_: _: [ (close.write "g" "b") ]))
+            (mkProduction { identity = "x-while-no-b"; } (c: !(c ? b)) (_: _: [ (close.write "g" "x") ]))
+          ];
+          id = null;
+          match =
+            cond: _id: ctx:
+            cond ctx;
+          classify = a: a.__action;
+          groupOrder = [ "g" ];
+          context = close.start [ "a" ];
+        }).context;
+      expectedError = {
+        type = "ThrownError";
+        msg = closing "x-while-no-b" "g" "its condition held and stopped holding";
+      };
+    };
+    test-close-message-a-late-override = {
+      expr = closeRun { } [ "g" ] close.one.override;
+      expectedError = {
+        type = "ThrownError";
+        msg = closing "rc" "g" "a rule that overrides it began to match";
+      };
+    };
+    test-close-message-a-late-priority = {
+      expr =
+        closeRun { exclusive = true; }
+          [ "g" ]
+          [
+            {
+              h = "b";
+              p = [ "a" ];
+            }
+            {
+              h = "c";
+              p = [ "a" ];
+            }
+            {
+              h = "d";
+              p = [ "b" ];
+              pri = 5;
+              id = "d-high";
+            }
+          ];
+      expectedError = {
+        type = "ThrownError";
+        msg = closing "d-high" "g" "it raised the group's highest priority";
+      };
+    };
+    test-close-message-a-later-group-changes-a-closed-rule = {
+      expr = closeRun { } close.order2 [
+        {
+          h = "c";
+          p = [ "d" ];
+          g = "g1";
+          id = "c-needs-d";
+        }
+        {
+          h = "d";
+          p = [ "a" ];
+          g = "g2";
+        }
+      ];
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-dispatch: rule \"c-needs-d\" in group \"g1\": a later group wrote what it tests, after its own group had closed; put the two rules in one group, or this rule in the later group, or solve the rules together with gen-program";
       };
     };
 

@@ -5,6 +5,7 @@
   ...
 }:
 let
+  modes = import ./_modes.nix;
   inherit (genDispatch)
     fromFunctionMatch
     mkProduction
@@ -17,10 +18,8 @@ in
 {
   flake.tests.integration = {
     # Den-like scenario: 3 stratified groups, enrich->resolution cascade threaded
-    # group->group WITHIN one dispatch pass (via extract/combine). The convergence LOOP
-    # is gen-resolve's (gen-scope.circular); the single pass already yields the terminal
-    # actions because the cascade is a monotone forward stratum fold — and recompute at
-    # the fixpoint makes the action set a function of the converged context (confluence).
+    # group->group WITHIN one dispatch pass (via extract/combine). One pass is enough here because
+    # no rule reads a fact that its own group or a later one writes.
     test-den-like-scenario = {
       expr =
         let
@@ -80,14 +79,17 @@ in
 
           r =
             genDispatch.dispatch
-              {
-                extract =
-                  actions:
-                  lib.foldl' (acc: a: if a.__action == "enrich" then acc // { ${a.key} = a.value; } else acc) { } (
-                    actions.structural or [ ]
-                  );
-                combine = ctx: ext: ctx // ext;
-              }
+              (
+                {
+                  extract =
+                    actions:
+                    lib.foldl' (acc: a: if a.__action == "enrich" then acc // { ${a.key} = a.value; } else acc) { } (
+                      actions.structural or [ ]
+                    );
+                  combine = ctx: ext: ctx // ext;
+                }
+                // modes.once
+              )
               {
                 inherit rules;
                 id = null;

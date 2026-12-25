@@ -22,6 +22,7 @@
 # goldens naming each door (R6) live in `ci/tests-error.nix`'s `flake.testsError.door-checks`.
 { genDispatch, ... }:
 let
+  modes = import ./_modes.nix;
   inherit (genDispatch)
     mkProduction
     dispatch
@@ -167,12 +168,15 @@ in
     test-dispatch-partial-application-carries-a-non-default-option = {
       expr =
         let
-          mark = ctx: _delta: ctx // { marked = true; };
+          opts = {
+            combine = ctx: _delta: ctx // { marked = true; };
+          }
+          // modes.once;
           f0 = dispatch { };
-          f1 = dispatch { combine = mark; };
+          f1 = dispatch opts;
         in
         {
-          agrees = (f1 operands).context == (dispatch { combine = mark; } operands).context;
+          agrees = (f1 operands).context == (dispatch opts operands).context;
           differs = (f1 operands).context != (f0 operands).context;
         };
       expected = {
@@ -180,6 +184,55 @@ in
         differs = true;
       };
     };
+    # A call that passes facts on (`combine`) says how a group runs, or `dispatch opts` refuses before it
+    # is given a rule. Giving both modes is refused too. Without `combine` no fact passes, so no choice
+    # is owed and a mode changes nothing. The messages are pinned in `ci/tests-error.nix`.
+    test-dispatch-mode-is-owed-exactly-when-facts-pass-on =
+      let
+        combine = ctx: _delta: ctx;
+        formed = opts: !(refusesCatchably (dispatch opts));
+      in
+      {
+        expr = {
+          neither = formed { inherit combine; };
+          onceFalse = formed {
+            inherit combine;
+            ${modes.names.once} = false;
+          };
+          both = formed ({ inherit combine; } // modes.once // modes.closing (step: step));
+          iterateTrue = formed ({ inherit combine; } // modes.closing true);
+          onceText = formed {
+            inherit combine;
+            ${modes.names.once} = "yes";
+          };
+          onceNull = formed {
+            inherit combine;
+            ${modes.names.once} = null;
+          };
+          functor = formed ({ inherit combine; } // modes.closing { __functor = _: step: step; });
+          once = formed ({ inherit combine; } // modes.once);
+          repeated = formed ({ inherit combine; } // modes.closing (step: step));
+          withoutCombine = map (mode: dispatch mode operands == dispatch { } operands) [
+            modes.once
+            (modes.closing (step: step))
+          ];
+        };
+        expected = {
+          neither = false;
+          onceFalse = false;
+          both = false;
+          iterateTrue = false;
+          onceText = false;
+          onceNull = false;
+          functor = true;
+          once = true;
+          repeated = true;
+          withoutCombine = [
+            true
+            true
+          ];
+        };
+      };
     test-dispatch-contracts-published-as-data = {
       expr = [
         (
@@ -192,6 +245,10 @@ in
             }:
             null
           )
+          // {
+            ${modes.names.repeat} = true;
+            ${modes.names.once} = true;
+          }
         )
         dispatch.__contract.optional
         (
@@ -216,6 +273,8 @@ in
           "unique"
           "extract"
           "combine"
+          modes.names.repeat
+          modes.names.once
         ]
         true
       ];
